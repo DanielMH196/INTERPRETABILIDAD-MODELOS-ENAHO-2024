@@ -3,8 +3,8 @@
 ## Información del proyecto
 
 - Autor: Cliver Daniel Mamani Huatta
-- Código: 24 231211
-- Institución: Universidad Nacional de Moquegua
+- Código: 231211
+- Institución: Universidad Nacional del Altiplano Puno
 - Fuente de datos: INEI
 - Encuesta: ENAHO 2024
 - Módulo: Características de la vivienda y del hogar
