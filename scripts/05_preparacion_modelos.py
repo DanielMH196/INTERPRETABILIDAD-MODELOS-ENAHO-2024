@@ -1,8 +1,9 @@
 # ============================================================
 # PROYECTO: INTERPRETABILIDAD DE MODELOS - ENAHO 2024
-# ETAPA 5: PREPARACION PARA APRENDIZAJE AUTOMATICO
+# ETAPA 5: PREPARACION DE DATOS
 # Autor: Cliver Daniel Mamani Huatta
 # Codigo: 231211
+# Universidad Nacional del Altiplano de Puno
 # ============================================================
 
 from pathlib import Path
@@ -16,13 +17,13 @@ from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
+# ============================================================
 # 1. CONFIGURACION
+# ============================================================
 
 PROYECTO = Path(__file__).resolve().parents[1]
 
-ARCHIVO = (
-    PROYECTO / "data/procesada/enaho2024_limpia.csv"
-)
+ARCHIVO = PROYECTO / "data/procesada/enaho2024_limpia.csv"
 
 SALIDA = PROYECTO / "data/procesada"
 TABLAS = PROYECTO / "resultados/tablas"
@@ -30,20 +31,29 @@ TABLAS = PROYECTO / "resultados/tablas"
 SALIDA.mkdir(parents=True, exist_ok=True)
 TABLAS.mkdir(parents=True, exist_ok=True)
 
-print("=" * 65)
-print("ETAPA 5: PREPARACION DE DATOS PARA MODELOS")
-print("=" * 65)
+print("=" * 70)
+print("ETAPA 5: PREPARACION DE DATOS")
+print("ENAHO 2024 - SEGUNDO TRIMESTRE")
+print("=" * 70)
 
-# 2. CARGAR DATOS
+# ============================================================
+# 2. CARGAR BASE DE DATOS
+# ============================================================
 
 if not ARCHIVO.exists():
     raise FileNotFoundError(
-        "Primero ejecuta 04_limpieza_datos.py"
+        "No se encuentra la base limpia. Ejecuta primero el programa 04."
     )
 
-df = pd.read_csv(ARCHIVO)
+df = pd.read_csv(ARCHIVO, low_memory=False)
 
-# 3. DEFINIR VARIABLES
+print("\nBASE CARGADA CORRECTAMENTE")
+print("Registros:", len(df))
+print("Variables:", len(df.columns))
+
+# ============================================================
+# 3. DEFINICION DE VARIABLES
+# ============================================================
 
 PREDICTORAS = [
     "P101", "P102", "P103", "P103A",
@@ -58,73 +68,180 @@ CATEGORICAS = [
     if v not in NUMERICAS
 ]
 
+OBJETIVO = "acceso_internet"
+
+faltantes = [
+    v for v in PREDICTORAS + [OBJETIVO]
+    if v not in df.columns
+]
+
+if faltantes:
+    raise ValueError(f"Variables no encontradas: {faltantes}")
+
 X = df[PREDICTORAS].copy()
 
-y = df["acceso_internet"].astype(int)
-
-# Factor de expansion: se conserva separado
-pesos = pd.to_numeric(
-    df["FACTOR"],
+y = pd.to_numeric(
+    df[OBJETIVO],
     errors="coerce"
 )
 
-if pesos.isna().any() or (pesos <= 0).any():
-    raise ValueError(
-        "Existen factores de expansion faltantes "
-        "o no positivos. Revisar FACTOR."
-    )
+if y.isna().any():
+    raise ValueError("La variable objetivo contiene datos faltantes.")
 
-# 4. DIVISION ENTRENAMIENTO Y PRUEBA
+y = y.astype(int)
 
-X_train, X_test, y_train, y_test, peso_train, peso_test = (
-    train_test_split(
-        X,
-        y,
-        pesos,
-        test_size=0.20,
-        random_state=42,
-        stratify=y
-    )
+if not set(y.unique()).issubset({0, 1}):
+    raise ValueError("La variable objetivo debe contener 0 y 1.")
+
+# ============================================================
+# 4. TRATAMIENTO DE P112A
+# ============================================================
+
+print("\nTRATAMIENTO DE P112A")
+
+electricidad = pd.to_numeric(
+    X["P1121"],
+    errors="coerce"
 )
 
-print("\nDIVISION DE DATOS")
+# Convertir primero a texto para admitir categorias
+X["P112A"] = X["P112A"].astype("string")
 
+medidor_faltante = X["P112A"].isna()
+
+no_aplica = electricidad.eq(0)
+
+# Verificar que los faltantes sean estructurales
+if not medidor_faltante.equals(no_aplica):
+    raise ValueError(
+        "El patron de P112A no coincide con P1121. "
+        "Revisar los registros."
+    )
+
+cantidad_no_aplica = int(no_aplica.sum())
+
+# Categoria especial para hogares donde no corresponde
+X.loc[no_aplica, "P112A"] = "NO_APLICA"
+
+print("Registros no aplicables:", cantidad_no_aplica)
+print("Categoria asignada: NO_APLICA")
+
+# ============================================================
+# 5. TRATAMIENTO DE VARIABLES CATEGORICAS
+# ============================================================
+
+print("\nTRATAMIENTO DE VARIABLES CATEGORICAS")
+
+for variable in CATEGORICAS:
+
+    X[variable] = (
+        X[variable]
+        .astype("string")
+        .fillna("SIN_DATO")
+        .astype(str)
+    )
+
+    print(
+        variable,
+        "- Categorias:",
+        X[variable].nunique()
+    )
+
+# ============================================================
+# 6. TRATAMIENTO DE VARIABLES NUMERICAS
+# ============================================================
+
+print("\nTRATAMIENTO DE VARIABLES NUMERICAS")
+
+for variable in NUMERICAS:
+
+    X[variable] = pd.to_numeric(
+        X[variable],
+        errors="coerce"
+    )
+
+print(X[NUMERICAS].isna().sum())
+
+# ============================================================
+# 7. DIVISION DE DATOS
+# ============================================================
+
+indices = np.arange(len(df))
+
+idx_train, idx_test = train_test_split(
+    indices,
+    test_size=0.20,
+    random_state=42,
+    stratify=y
+)
+
+X_train = X.iloc[idx_train].copy()
+X_test = X.iloc[idx_test].copy()
+
+y_train = y.iloc[idx_train].copy()
+y_test = y.iloc[idx_test].copy()
+
+print("\nDISTRIBUCION DEL OBJETIVO")
+print(y.value_counts().sort_index())
+
+print("\nDIVISION DE DATOS")
 print("Entrenamiento:", len(X_train))
 print("Prueba:", len(X_test))
 
-print("\nDISTRIBUCION DE CLASES - ENTRENAMIENTO")
-print(y_train.value_counts().sort_index())
-
-print("\nDISTRIBUCION DE CLASES - PRUEBA")
-print(y_test.value_counts().sort_index())
-
-# 5. PREPROCESAMIENTO NUMERICO
+# ============================================================
+# 8. PREPROCESAMIENTO NUMERICO
+# ============================================================
 
 pipeline_numerico = Pipeline([
-    ("imputacion", SimpleImputer(strategy="median")),
-    ("escalado", StandardScaler())
+    (
+        "imputacion",
+        SimpleImputer(
+            strategy="median",
+            add_indicator=True
+        )
+    ),
+    (
+        "escalado",
+        StandardScaler()
+    )
 ])
 
-# 6. PREPROCESAMIENTO CATEGORICO
+# ============================================================
+# 9. PREPROCESAMIENTO CATEGORICO
+# ============================================================
 
 pipeline_categorico = Pipeline([
-    ("imputacion", SimpleImputer(
-        strategy="most_frequent"
-    )),
-    ("codificacion", OneHotEncoder(
-        handle_unknown="ignore",
-        sparse_output=False
-    ))
+    (
+        "codificacion",
+        OneHotEncoder(
+            handle_unknown="ignore",
+            sparse_output=False
+        )
+    )
 ])
 
-# 7. CONSTRUIR TRANSFORMADOR
+# ============================================================
+# 10. TRANSFORMADOR
+# ============================================================
 
 preprocesador = ColumnTransformer([
-    ("numericas", pipeline_numerico, NUMERICAS),
-    ("categoricas", pipeline_categorico, CATEGORICAS)
+    (
+        "numericas",
+        pipeline_numerico,
+        NUMERICAS
+    ),
+    (
+        "categoricas",
+        pipeline_categorico,
+        CATEGORICAS
+    )
 ])
 
-# 8. AJUSTAR SOLO CON ENTRENAMIENTO
+# ============================================================
+# 11. AJUSTAR PREPROCESADOR
+# ============================================================
+
+print("\nAJUSTANDO PREPROCESADOR...")
 
 X_train_procesado = preprocesador.fit_transform(
     X_train
@@ -133,8 +250,6 @@ X_train_procesado = preprocesador.fit_transform(
 X_test_procesado = preprocesador.transform(
     X_test
 )
-
-# 9. NOMBRES DE VARIABLES TRANSFORMADAS
 
 nombres = preprocesador.get_feature_names_out()
 
@@ -148,7 +263,9 @@ X_test_final = pd.DataFrame(
     columns=nombres
 )
 
-# 10. GUARDAR MATRICES
+# ============================================================
+# 12. GUARDAR MATRICES
+# ============================================================
 
 X_train_final.to_csv(
     SALIDA / "X_train.csv",
@@ -174,28 +291,83 @@ pd.DataFrame({
     index=False
 )
 
-pd.DataFrame({
-    "FACTOR": peso_train.values
-}).to_csv(
-    SALIDA / "peso_train.csv",
-    index=False
-)
+# ============================================================
+# 13. CONSERVAR FACTOR AUXILIAR
+# ============================================================
 
-pd.DataFrame({
-    "FACTOR": peso_test.values
-}).to_csv(
-    SALIDA / "peso_test.csv",
-    index=False
-)
+if "FACTOR" in df.columns:
 
-# 11. GUARDAR PREPROCESADOR
+    pesos = pd.to_numeric(
+        df["FACTOR"],
+        errors="coerce"
+    )
+
+    if pesos.isna().any() or (pesos <= 0).any():
+        raise ValueError("El factor contiene valores invalidos.")
+
+    pd.DataFrame({
+        "FACTOR": pesos.iloc[idx_train].values
+    }).to_csv(
+        SALIDA / "peso_train.csv",
+        index=False
+    )
+
+    pd.DataFrame({
+        "FACTOR": pesos.iloc[idx_test].values
+    }).to_csv(
+        SALIDA / "peso_test.csv",
+        index=False
+    )
+
+    print("\nFACTOR CONSERVADO")
+    print("No se utilizo como predictor ni ponderador.")
+
+# ============================================================
+# 14. GUARDAR PREPROCESADOR
+# ============================================================
 
 joblib.dump(
     preprocesador,
     SALIDA / "preprocesador.joblib"
 )
 
-# 12. RESUMEN DE PREPARACION
+# ============================================================
+# 15. GUARDAR VARIABLES TRANSFORMADAS
+# ============================================================
+
+pd.DataFrame({
+    "Variable_transformada": nombres
+}).to_csv(
+    TABLAS / "variables_transformadas.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+# ============================================================
+# 16. AUDITORIA DE VARIABLES
+# ============================================================
+
+auditoria = pd.DataFrame({
+    "Variable": PREDICTORAS,
+    "Tipo": [
+        "Numerica" if v in NUMERICAS else "Categorica"
+        for v in PREDICTORAS
+    ],
+    "Faltantes_originales": [
+        df[v].isna().sum()
+        for v in PREDICTORAS
+    ]
+})
+
+auditoria.to_csv(
+    TABLAS / "auditoria_preparacion.csv",
+    index=False,
+    encoding="utf-8-sig"
+)
+
+# ============================================================
+# 17. RESUMEN DE PREPARACION
+# ============================================================
 
 resumen = pd.DataFrame({
     "Indicador": [
@@ -204,8 +376,9 @@ resumen = pd.DataFrame({
         "Prueba",
         "Variables originales",
         "Variables transformadas",
-        "Proporcion entrenamiento",
-        "Proporcion prueba"
+        "Registros P112A no aplicables",
+        "Porcentaje entrenamiento",
+        "Porcentaje prueba"
     ],
     "Resultado": [
         len(df),
@@ -213,8 +386,9 @@ resumen = pd.DataFrame({
         len(X_test),
         len(PREDICTORAS),
         len(nombres),
-        0.80,
-        0.20
+        cantidad_no_aplica,
+        80,
+        20
     ]
 })
 
@@ -224,18 +398,29 @@ resumen.to_csv(
     encoding="utf-8-sig"
 )
 
-print("\n" + "=" * 65)
-print("PREPARACION FINALIZADA CORRECTAMENTE")
-print("=" * 65)
+# ============================================================
+# 18. RESULTADO FINAL
+# ============================================================
 
+print("\n" + "=" * 70)
+print("PREPARACION FINALIZADA CORRECTAMENTE")
+print("=" * 70)
+
+print("Registros conservados:", len(df))
+print("Entrenamiento:", X_train_final.shape)
+print("Prueba:", X_test_final.shape)
 print("Variables originales:", len(PREDICTORAS))
 print("Variables transformadas:", len(nombres))
+print("P112A no aplicables:", cantidad_no_aplica)
 
-print("\nArchivos generados:")
+print("\nARCHIVOS GENERADOS:")
 print("- X_train.csv")
 print("- X_test.csv")
 print("- y_train.csv")
 print("- y_test.csv")
-print("- peso_train.csv")
-print("- peso_test.csv")
 print("- preprocesador.joblib")
+print("- variables_transformadas.csv")
+print("- auditoria_preparacion.csv")
+print("- resumen_preparacion.csv")
+
+print("\nETAPA 5 COMPLETADA CORRECTAMENTE")
