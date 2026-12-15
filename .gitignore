@@ -1,0 +1,15 @@
+# Entorno virtual
+.venv/
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Datos originales y procesados
+data/original/
+data/procesada/
+
+# Archivos temporales
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
