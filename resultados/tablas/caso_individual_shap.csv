@@ -1,0 +1,6 @@
+﻿Indicador,Resultado
+Clase real,0.0
+Clase predicha,1.0
+Probabilidad sin Internet,0.43417532915751017
+Probabilidad con Internet,0.5658246708424902
+Valor base SHAP clase 0,0.31196585963861323
