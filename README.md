@@ -1,10 +1,10 @@
-# Interpretabilidad de modelos de aprendizaje automático
+# Predicción del acceso a Internet en los hogares del Perú mediante modelos de aprendizaje automático e interpretabilidad con SHAP y LIME
 
 ## Información del proyecto
 
 - Autor: Cliver Daniel Mamani Huatta
 - Código: 231211
-- Institución: Universidad Nacional del Altiplano Puno
+- Institución: Universidad Nacional del Altiplano de Puno
 - Fuente de datos: INEI
 - Encuesta: ENAHO 2024
 - Módulo: Características de la vivienda y del hogar
