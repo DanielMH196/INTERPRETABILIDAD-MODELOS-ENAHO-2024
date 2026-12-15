@@ -1,0 +1,16 @@
+﻿Caracteristica,Peso_LIME,Direccion
+numericas__P104A <= -0.72,0.1345690624705595,Favorece la clase sin Internet
+numericas__P104 <= -0.79,0.08398464456950695,Favorece la clase sin Internet
+categoricas__P102_1.0=Si (1),-0.0821411733016971,Favorece la clase con Internet
+categoricas__P111A_9=No (0),-0.08204745940995073,Favorece la clase con Internet
+categoricas__P105A_1=No (0),0.07998333555980389,Favorece la clase sin Internet
+categoricas__P1121_0=No (0),-0.06347084655641938,Favorece la clase con Internet
+categoricas__P111A_5=No (0),-0.05581873416084977,Favorece la clase con Internet
+categoricas__P1121_1=Si (1),-0.0521662101257173,Favorece la clase con Internet
+categoricas__P112A_NO_APLICA=No (0),-0.0497471425803713,Favorece la clase con Internet
+categoricas__P103_6.0=No (0),-0.04624619898708065,Favorece la clase con Internet
+categoricas__P103A_2.0=No (0),0.044986035879067764,Favorece la clase sin Internet
+categoricas__P103_2.0=No (0),0.03935645890090521,Favorece la clase sin Internet
+categoricas__P105A_2=Si (1),0.03906328305886114,Favorece la clase sin Internet
+categoricas__P111A_4=No (0),0.03284602571261052,Favorece la clase sin Internet
+categoricas__P101_5.0=No (0),-0.03281924308367975,Favorece la clase con Internet
