@@ -21,7 +21,7 @@ TABLAS = PROYECTO / "resultados/tablas"
 SALIDA.mkdir(parents=True, exist_ok=True)
 TABLAS.mkdir(parents=True, exist_ok=True)
 
-# 2. VARIABLES DEL PROYECTO
+# 2. VARIABLES PREDICTORAS
 
 PREDICTORAS = [
     "P101", "P102", "P103", "P103A",
@@ -31,14 +31,8 @@ PREDICTORAS = [
 
 NUMERICAS = ["P104", "P104A"]
 
-CATEGORICAS = [
-    v for v in PREDICTORAS
-    if v not in NUMERICAS
-]
-
 REQUERIDAS = [
-    "RESULT", "P1144", "UBIGEO",
-    "MES", "FACTOR"
+    "RESULT", "P1144", "UBIGEO", "MES"
 ] + PREDICTORAS
 
 print("=" * 65)
@@ -67,9 +61,29 @@ for col in df.columns:
 
 df = df.replace("", pd.NA)
 
-print("\nBase original:", df.shape)
+print("\nBASE ORIGINAL")
+print("Registros:", len(df))
+print("Variables:", len(df.columns))
 
-# 4. COMPROBAR VARIABLES
+# 4. IDENTIFICAR FACTOR DE EXPANSION SI EXISTE
+
+factores = [
+    c for c in df.columns
+    if "FACTOR" in c.upper()
+]
+
+FACTOR = factores[0] if len(factores) == 1 else None
+
+if FACTOR:
+    print("\nFactor identificado:", FACTOR)
+elif len(factores) > 1:
+    print("\nSe encontraron varios factores:", factores)
+    print("Se conservaran fuera del modelo hasta verificarlos.")
+else:
+    print("\nNo se encontro factor de expansion en este archivo.")
+    print("El analisis predictivo se realizara sin ponderacion.")
+
+# 5. VERIFICAR VARIABLES
 
 faltantes = [
     v for v in REQUERIDAS
@@ -78,47 +92,44 @@ faltantes = [
 
 if faltantes:
     raise ValueError(
-        f"Faltan variables: {faltantes}"
+        f"No se encontraron estas variables: {faltantes}"
     )
 
-# 5. SELECCIONAR ENTREVISTAS COMPLETAS
+# 6. SELECCIONAR ENTREVISTAS COMPLETAS
 
 df = df[df["RESULT"] == "1"].copy()
 
-print("Entrevistas completas:", len(df))
+print("\nEntrevistas completas:", len(df))
 
-# 6. VALIDAR VARIABLE OBJETIVO
+# 7. VALIDAR VARIABLE OBJETIVO
 
 df = df[df["P1144"].isin(["0", "1"])].copy()
 
-df["acceso_internet"] = (
-    df["P1144"].astype(int)
-)
+df["acceso_internet"] = df["P1144"].astype(int)
 
-# 7. SELECCIONAR VARIABLES
+# 8. SELECCIONAR VARIABLES
 
-columnas = (
-    PREDICTORAS +
-    ["acceso_internet", "FACTOR",
-     "UBIGEO", "MES"]
-)
+columnas = PREDICTORAS + [
+    "acceso_internet",
+    "UBIGEO",
+    "MES"
+]
+
+if FACTOR:
+    columnas.append(FACTOR)
 
 datos = df[columnas].copy()
 
-# 8. TRATAMIENTO DE CODIGOS DE MISSING
+# 9. TRATAMIENTO DE CODIGOS ESPECIALES
 
-# Codigos especiales documentados por INEI
 datos["P104"] = datos["P104"].replace("99", pd.NA)
 datos["P104A"] = datos["P104A"].replace("99", pd.NA)
 datos["P105A"] = datos["P105A"].replace("9", pd.NA)
 
-# Los puntos se consideran valores sin respuesta
-# en las variables predictoras seleccionadas.
-
 for col in PREDICTORAS:
     datos[col] = datos[col].replace(".", pd.NA)
 
-# 9. CONVERSION DE VARIABLES NUMERICAS
+# 10. CONVERSION NUMERICA
 
 for col in NUMERICAS:
     datos[col] = pd.to_numeric(
@@ -126,22 +137,19 @@ for col in NUMERICAS:
         errors="coerce"
     )
 
-# 10. CONVERSION DEL FACTOR DE EXPANSION
-
-datos["FACTOR"] = pd.to_numeric(
-    datos["FACTOR"],
-    errors="coerce"
-)
+if FACTOR:
+    datos[FACTOR] = pd.to_numeric(
+        datos[FACTOR],
+        errors="coerce"
+    )
 
 # 11. IDENTIFICACION GEOGRAFICA
 
 datos["DEPARTAMENTO"] = (
-    datos["UBIGEO"]
-    .str.zfill(6)
-    .str[:2]
+    datos["UBIGEO"].str.zfill(6).str[:2]
 )
 
-# 12. AUDITORIA DE DATOS LIMPIOS
+# 12. AUDITORIA DE DATOS
 
 reporte = pd.DataFrame({
     "Variable": datos.columns,
@@ -151,7 +159,7 @@ reporte = pd.DataFrame({
     )
 })
 
-print("\nDATOS FALTANTES DESPUES DE LA LIMPIEZA")
+print("\nAUDITORIA DE DATOS LIMPIOS")
 
 print(
     reporte.sort_values(
@@ -160,7 +168,7 @@ print(
     ).to_string(index=False)
 )
 
-# 13. DISTRIBUCION DE LA VARIABLE OBJETIVO
+# 13. DISTRIBUCION DEL OBJETIVO
 
 print("\nDISTRIBUCION DEL ACCESO A INTERNET")
 
@@ -170,23 +178,10 @@ print(
     .sort_index()
 )
 
-# 14. INFORMACION GENERAL
-
-print("\nDIMENSIONES DE LA BASE LIMPIA")
-print("Registros:", len(datos))
-print("Variables:", len(datos.columns))
-
-print("\nVARIABLES PREDICTORAS:")
-print(PREDICTORAS)
-
-# 15. GUARDAR BASE LIMPIA
-
-archivo_salida = (
-    SALIDA / "enaho2024_limpia.csv"
-)
+# 14. GUARDAR BASE LIMPIA
 
 datos.to_csv(
-    archivo_salida,
+    SALIDA / "enaho2024_limpia.csv",
     index=False,
     encoding="utf-8-sig"
 )
@@ -197,8 +192,27 @@ reporte.to_csv(
     encoding="utf-8-sig"
 )
 
+# 15. DICCIONARIO DE VARIABLES
+
+descripciones = {
+    "P101": "Tipo de vivienda",
+    "P102": "Material de paredes",
+    "P103": "Material de pisos",
+    "P103A": "Material de techos",
+    "P104": "Numero de habitaciones",
+    "P104A": "Habitaciones para dormir",
+    "P105A": "Regimen de tenencia",
+    "P110": "Procedencia del agua",
+    "P111A": "Servicio higienico",
+    "P1121": "Alumbrado electrico",
+    "P112A": "Tipo de servicio electrico"
+}
+
 pd.DataFrame({
     "Variable": PREDICTORAS,
+    "Descripcion": [
+        descripciones[v] for v in PREDICTORAS
+    ],
     "Tipo": [
         "Numerica" if v in NUMERICAS
         else "Categorica"
@@ -214,5 +228,6 @@ print("\n" + "=" * 65)
 print("LIMPIEZA FINALIZADA CORRECTAMENTE")
 print("=" * 65)
 
-print("Base generada: data/procesada/enaho2024_limpia.csv")
+print("Base: data/procesada/enaho2024_limpia.csv")
 print("Reporte: resultados/tablas/reporte_limpieza.csv")
+print("Variables: resultados/tablas/variables_modelo.csv")

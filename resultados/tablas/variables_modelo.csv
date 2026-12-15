@@ -1,12 +1,12 @@
-﻿Variable,Tipo
-P101,Categorica
-P102,Categorica
-P103,Categorica
-P103A,Categorica
-P104,Numerica
-P104A,Numerica
-P105A,Categorica
-P110,Categorica
-P111A,Categorica
-P1121,Categorica
-P112A,Categorica
+﻿Variable,Descripcion,Tipo
+P101,Tipo de vivienda,Categorica
+P102,Material de paredes,Categorica
+P103,Material de pisos,Categorica
+P103A,Material de techos,Categorica
+P104,Numero de habitaciones,Numerica
+P104A,Habitaciones para dormir,Numerica
+P105A,Regimen de tenencia,Categorica
+P110,Procedencia del agua,Categorica
+P111A,Servicio higienico,Categorica
+P1121,Alumbrado electrico,Categorica
+P112A,Tipo de servicio electrico,Categorica
